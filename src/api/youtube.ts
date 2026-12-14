@@ -1,4 +1,4 @@
-import { COST_LIST, COST_WRITE } from '../config'
+import { COST_LIST, COST_SEARCH, COST_WRITE } from '../config'
 import type { PlaylistItemResource } from '../domain/item'
 import type { Thumbnails } from '../domain/types'
 import { isWritable } from '../state/settings'
@@ -11,21 +11,28 @@ export interface PlaylistResource {
   status?: { privacyStatus: string }
 }
 
+export interface SearchPlaylistResource {
+  id: { playlistId?: string }
+  snippet: { title: string; channelTitle?: string }
+}
+
 interface Page<T> {
   items: T[]
   nextPageToken?: string
   pageInfo?: { totalResults: number }
 }
 
-async function listAll<T>(path: string, params: Record<string, string | number | boolean>, onPage?: (loaded: number, total: number) => void): Promise<T[]> {
+async function listAll<T>(path: string, params: Record<string, string | number | boolean>, onPage?: (loaded: number, total: number) => void, maxPages = Infinity): Promise<T[]> {
   const all: T[] = []
   let pageToken: string | undefined
+  let pages = 0
   do {
     const page = await request<Page<T>>(path, { params: { ...params, maxResults: 50, pageToken }, cost: COST_LIST })
     all.push(...page.items)
     onPage?.(all.length, page.pageInfo?.totalResults ?? all.length)
     pageToken = page.nextPageToken
-  } while (pageToken)
+    pages++
+  } while (pageToken && pages < maxPages)
   return all
 }
 
@@ -35,6 +42,18 @@ export function listMyPlaylists(): Promise<PlaylistResource[]> {
 
 export function listPlaylistItems(playlistId: string, onPage?: (loaded: number, total: number) => void): Promise<PlaylistItemResource[]> {
   return listAll<PlaylistItemResource>('/playlistItems', { part: 'snippet,contentDetails', playlistId }, onPage)
+}
+
+export async function searchAlbumPlaylists(query: string): Promise<SearchPlaylistResource[]> {
+  const page = await request<Page<SearchPlaylistResource>>('/search', {
+    params: { part: 'snippet', type: 'playlist', q: query, maxResults: 10 },
+    cost: COST_SEARCH
+  })
+  return page.items
+}
+
+export function listAlbumItems(playlistId: string): Promise<PlaylistItemResource[]> {
+  return listAll<PlaylistItemResource>('/playlistItems', { part: 'snippet,contentDetails', playlistId }, undefined, 2)
 }
 
 function guard(playlistId: string) {

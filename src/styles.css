@@ -1166,6 +1166,55 @@ code {
   resize: vertical;
 }
 
+.sub-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sub-field__label {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.sub-field__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.albums-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+}
+
+.albums-box p {
+  margin: 0;
+}
+
+.albums-box__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.albums-box__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .toggle {
   display: flex;
   align-items: flex-start;

@@ -38,6 +38,7 @@ export const TRACKS: [string, string, string] = ['трек', 'трека', 'тр
 export const VIDEOS: [string, string, string] = ['видео', 'видео', 'видео']
 export const MOVES: [string, string, string] = ['ход', 'хода', 'ходов']
 export const UNITS: [string, string, string] = ['единица', 'единицы', 'единиц']
+export const ALBUMS: [string, string, string] = ['альбом', 'альбома', 'альбомов']
 
 export function sentences(...parts: Array<string | false | null | undefined>): string {
   return parts

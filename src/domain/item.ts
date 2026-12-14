@@ -40,7 +40,7 @@ export function toItem(r: PlaylistItemResource): Item {
   const kind = classify(channel, s.description)
   if (kind === 'track') {
     const meta = parseTrackDescription(s.description ?? '', s.title, channel)
-    return { ...base, kind, artists: meta.artists, album: meta.album, available: true }
+    return { ...base, kind, artists: meta.artists, album: meta.album, released: meta.released || undefined, available: true }
   }
   return { ...base, kind, artists: channelArtists(channel), album: '', available: true }
 }

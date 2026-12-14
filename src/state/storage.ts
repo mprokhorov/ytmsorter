@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals'
 
-export const EVICTABLE_KEYS = ['ytms.cache.v2', 'ytms.myPlaylists']
+export const EVICTABLE_KEYS = ['ytms.cache.v3', 'ytms.myPlaylists', 'ytms.albums.v1']
 
 export const storageProblem = signal<string | null>(null)
 

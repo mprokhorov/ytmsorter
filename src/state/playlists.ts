@@ -22,10 +22,11 @@ interface Snapshot {
   loadedAt: number
 }
 
-const CACHE_KEY = 'ytms.cache.v2'
+const CACHE_KEY = 'ytms.cache.v3'
 const PLAYLISTS_KEY = 'ytms.myPlaylists'
 
 save('ytms.cache', null)
+save('ytms.cache.v2', null)
 let cache: Record<string, Snapshot> = load(CACHE_KEY, {})
 
 const CACHED_THUMBS = ['medium', 'high', 'maxres'] as const

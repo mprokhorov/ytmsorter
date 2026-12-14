@@ -1,18 +1,31 @@
 import { useEffect } from 'preact/hooks'
 import { signOut } from '../auth/token'
 import { DAILY_QUOTA } from '../config'
-import type { Role } from '../domain/types'
+import type { AlbumSort, Role, TrackSort } from '../domain/types'
+import { albumCache, clearAlbumCache } from '../state/albums'
 import { loadMyPlaylists, myPlaylists, myPlaylistsError, refreshRole, ROLES } from '../state/playlists'
 import { msUntilPacificMidnight, quota } from '../state/quota'
-import { isWritable, setPlaylist, setWritable, settings } from '../state/settings'
+import { isWritable, setAlbumOrder, setPlaylist, setTrackOrder, setWritable, settings, sortOptions } from '../state/settings'
 import { Dialog } from './Dialog'
-import { count, duration, ITEMS, num, sentences } from './format'
+import { ALBUMS, count, duration, ITEMS, num, sentences } from './format'
 import { Icon } from './icons'
 import { dialog, ROLE_LABEL } from './ui'
 
-const HINT: Record<Role, string> = {
-  tracks: 'Автосгенерированные музыкальные треки с обложкой альбома. Сортировка: первый исполнитель → альбом → название',
-  music: 'Любые другие видео: клипы, лайвы, пользовательские видео. Сортировка: по названию'
+const ALBUM_SORT_LABEL: Record<AlbumSort, string> = {
+  alpha: 'альбом по алфавиту',
+  'date-asc': 'альбом по дате выхода (сначала старые)',
+  'date-desc': 'альбом по дате выхода (сначала новые)'
+}
+
+const TRACK_SORT_LABEL: Record<TrackSort, string> = {
+  alpha: 'название по алфавиту',
+  album: 'как в альбоме'
+}
+
+function roleHint(role: Role): string {
+  if (role === 'music') return 'Любые другие видео: клипы, лайвы, пользовательские видео. Сортировка: по названию'
+  const opts = sortOptions()
+  return `Автосгенерированные музыкальные треки с обложкой альбома. Сортировка: первый исполнитель → ${ALBUM_SORT_LABEL[opts.albumOrder]} → ${TRACK_SORT_LABEL[opts.trackOrder]}`
 }
 
 function RoleSettings({ role }: { role: Role }) {
@@ -23,7 +36,7 @@ function RoleSettings({ role }: { role: Role }) {
   return (
     <fieldset class="field">
       <legend class="field__label">Плейлист «{ROLE_LABEL[role]}»</legend>
-      <p class="field__hint">{HINT[role]}</p>
+      <p class="field__hint">{roleHint(role)}</p>
       <select
         class="select"
         value={selected ?? ''}
@@ -57,6 +70,44 @@ function RoleSettings({ role }: { role: Role }) {
             <small>{writable ? 'Приложение может перемещать, добавлять и удалять элементы после вашего подтверждения' : 'Сейчас только чтение: приложение показывает планы, но ничего не меняет'}</small>
           </span>
         </label>
+      )}
+    </fieldset>
+  )
+}
+
+function TracksSortSettings() {
+  const opts = sortOptions()
+  const cachedCount = Object.keys(albumCache.value).length
+  return (
+    <fieldset class="field">
+      <legend class="field__label">Сортировка «Треков»</legend>
+      <label class="sub-field">
+        <span class="sub-field__label">Альбомы внутри исполнителя</span>
+        <select class="select" value={opts.albumOrder} onChange={e => setAlbumOrder(e.currentTarget.value as AlbumSort)}>
+          <option value="alpha">По алфавиту</option>
+          <option value="date-asc">По дате выхода (сначала старые)</option>
+          <option value="date-desc">По дате выхода (сначала новые)</option>
+        </select>
+      </label>
+      <label class="sub-field">
+        <span class="sub-field__label">Треки внутри альбома</span>
+        <select class="select" value={opts.trackOrder} onChange={e => setTrackOrder(e.currentTarget.value as TrackSort)}>
+          <option value="alpha">По алфавиту</option>
+          <option value="album">Как в альбоме</option>
+        </select>
+      </label>
+      {opts.trackOrder === 'album' && (
+        <p class="field__hint">
+          Порядок треков загружается через поиск YouTube (примерно 101 ед. квоты за альбом с двумя и более треками) и сохраняется в кэш. Если квоты не хватит на все альбомы, можно отсортировать часть сегодня, а остальное продолжить завтра
+        </p>
+      )}
+      {cachedCount > 0 && (
+        <div class="sub-field__row">
+          <span class="muted small">В кэше треклистов: {count(cachedCount, ALBUMS)}</span>
+          <button class="btn btn--text" type="button" onClick={clearAlbumCache}>
+            Очистить кэш
+          </button>
+        </div>
       )}
     </fieldset>
   )
@@ -123,6 +174,7 @@ export function SettingsDialog() {
       {ROLES.map(role => (
         <RoleSettings key={role} role={role} />
       ))}
+      <TracksSortSettings />
       <QuotaSettings />
       <div class="note">
         <Icon name="warning" size={18} />

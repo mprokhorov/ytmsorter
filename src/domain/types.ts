@@ -10,6 +10,15 @@ export interface Thumbnail {
 
 export type Thumbnails = Partial<Record<'default' | 'medium' | 'high' | 'standard' | 'maxres', Thumbnail>>
 
+export type AlbumSort = 'alpha' | 'date-asc' | 'date-desc'
+
+export type TrackSort = 'alpha' | 'album'
+
+export interface SortOptions {
+  albumOrder: AlbumSort
+  trackOrder: TrackSort
+}
+
 export interface Item {
   id: string
   videoId: string
@@ -18,6 +27,7 @@ export interface Item {
   kind: Kind
   artists: string[]
   album: string
+  released?: string
   channel: string
   thumbnails: Thumbnails
   available: boolean

@@ -1,9 +1,10 @@
 import { useMemo } from 'preact/hooks'
 import { COST_WRITE } from '../config'
 import { planTransfers } from '../domain/transfer'
+import { albumCache } from '../state/albums'
 import { runTransfer } from '../state/job'
 import { busy, playlists } from '../state/playlists'
-import { isWritable } from '../state/settings'
+import { isWritable, sortOptions } from '../state/settings'
 import { Cover } from './Cover'
 import { Dialog } from './Dialog'
 import { count, ITEMS, num } from './format'
@@ -16,7 +17,9 @@ import { dialog, ROLE_LABEL } from './ui'
 export function TransferDialog() {
   const tracks = playlists.value.tracks
   const music = playlists.value.music
-  const ops = useMemo(() => (tracks && music ? planTransfers({ tracks: tracks.items, music: music.items }) : []), [tracks?.items, music?.items])
+  const opts = sortOptions()
+  const tracklists = albumCache.value
+  const ops = useMemo(() => (tracks && music ? planTransfers({ tracks: tracks.items, music: music.items }, opts, tracklists) : []), [tracks?.items, music?.items, opts.albumOrder, opts.trackOrder, tracklists])
   const close = () => (dialog.value = null)
   if (!tracks || !music) return null
   if (ops.length === 0) {
