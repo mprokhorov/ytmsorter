@@ -65,10 +65,12 @@ function onToken(r: google.accounts.oauth2.TokenResponse) {
   requesting = false
   if (r.error || !r.access_token) {
     authError.value = r.error_description ?? r.error ?? 'Авторизация не удалась'
+    if (waiters.length > 0) renewalPrompt.value = true
     return
   }
   if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
     authError.value = 'Нужно разрешить доступ к YouTube'
+    if (waiters.length > 0) renewalPrompt.value = true
     return
   }
   const next = { value: r.access_token, expiresAt: Date.now() + r.expires_in * 1000 }
@@ -83,7 +85,12 @@ function onToken(r: google.accounts.oauth2.TokenResponse) {
 
 function onError(e: google.accounts.oauth2.ClientConfigError) {
   requesting = false
-  if (e.type !== 'popup_closed') authError.value = e.type === 'popup_failed_to_open' ? 'Браузер заблокировал окно входа — нажмите кнопку ещё раз' : e.message ?? 'Ошибка входа'
+  if (e.type === 'popup_closed') {
+    if (!renewalPrompt.value && waiters.length > 0) settle(new AuthCancelledError())
+    return
+  }
+  authError.value = e.type === 'popup_failed_to_open' ? 'Браузер заблокировал окно входа — нажмите кнопку ещё раз' : e.message ?? 'Ошибка входа'
+  if (waiters.length > 0) renewalPrompt.value = true
 }
 
 export async function initAuth(): Promise<void> {
@@ -122,8 +129,8 @@ export function getToken(): Promise<string> {
   if (valid(token)) return Promise.resolve(token.value)
   return new Promise((resolve, reject) => {
     waiters.push({ resolve, reject })
-    authError.value = null
-    renewalPrompt.value = true
+    if (client) requestToken()
+    else renewalPrompt.value = true
   })
 }
 
