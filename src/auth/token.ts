@@ -2,7 +2,13 @@ import { signal } from '@preact/signals'
 import { CLIENT_ID, SCOPE } from '../config'
 import { load, save } from '../state/storage'
 
-export type AuthStatus = 'unconfigured' | 'loading' | 'signed-out' | 'active' | 'expired'
+export type AuthStatus = 'unconfigured' | 'loading' | 'signed-out' | 'active'
+
+export class AuthCancelledError extends Error {
+  constructor() {
+    super('')
+  }
+}
 
 interface StoredToken {
   value: string
@@ -25,13 +31,14 @@ let requesting = false
 let hadSession = !!CLIENT_ID && load<boolean>(SESSION_KEY, false)
 const waiters: Array<{ resolve: (t: string) => void; reject: (e: Error) => void }> = []
 
-export const authStatus = signal<AuthStatus>(!CLIENT_ID ? 'unconfigured' : token ? 'active' : hadSession ? 'expired' : 'loading')
+export const authStatus = signal<AuthStatus>(!CLIENT_ID ? 'unconfigured' : token || hadSession ? 'active' : 'loading')
 export const authError = signal<string | null>(null)
+export const renewalPrompt = signal(false)
+export const gisReady = signal(false)
 
 function remember(next: StoredToken | null) {
   token = next
   save(TOKEN_KEY, next)
-  watchExpiry()
 }
 
 function loadScript(): Promise<void> {
@@ -54,25 +61,14 @@ function settle(value: string | Error) {
   }
 }
 
-
-function fallbackStatus(): AuthStatus {
-  return valid(token) ? 'active' : hadSession ? 'expired' : 'signed-out'
-}
-
-function failed() {
-  authStatus.value = fallbackStatus()
-}
-
 function onToken(r: google.accounts.oauth2.TokenResponse) {
   requesting = false
   if (r.error || !r.access_token) {
     authError.value = r.error_description ?? r.error ?? 'Авторизация не удалась'
-    failed()
     return
   }
   if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
     authError.value = 'Нужно разрешить доступ к YouTube'
-    failed()
     return
   }
   const next = { value: r.access_token, expiresAt: Date.now() + r.expires_in * 1000 }
@@ -80,6 +76,7 @@ function onToken(r: google.accounts.oauth2.TokenResponse) {
   hadSession = true
   save(SESSION_KEY, true)
   authError.value = null
+  renewalPrompt.value = false
   authStatus.value = 'active'
   settle(next.value)
 }
@@ -87,7 +84,6 @@ function onToken(r: google.accounts.oauth2.TokenResponse) {
 function onError(e: google.accounts.oauth2.ClientConfigError) {
   requesting = false
   if (e.type !== 'popup_closed') authError.value = e.type === 'popup_failed_to_open' ? 'Браузер заблокировал окно входа — нажмите кнопку ещё раз' : e.message ?? 'Ошибка входа'
-  failed()
 }
 
 export async function initAuth(): Promise<void> {
@@ -96,19 +92,16 @@ export async function initAuth(): Promise<void> {
     await loadScript()
   } catch (e) {
     authError.value = (e as Error).message
-    authStatus.value = 'signed-out'
+    if (authStatus.value === 'loading') authStatus.value = 'signed-out'
     return
   }
   client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, callback: onToken, error_callback: onError })
+  gisReady.value = true
   if (authStatus.value === 'loading') authStatus.value = 'signed-out'
 }
 
 export function hasValidToken(): boolean {
   return valid(token)
-}
-
-export function markExpired(): void {
-  if (authStatus.value === 'active' && !valid(token)) authStatus.value = 'expired'
 }
 
 export function requestToken(force = false): void {
@@ -118,20 +111,24 @@ export function requestToken(force = false): void {
   client.requestAccessToken({ prompt: '' })
 }
 
+export function dismissRenewal(): void {
+  requesting = false
+  authError.value = null
+  renewalPrompt.value = false
+  settle(new AuthCancelledError())
+}
+
 export function getToken(): Promise<string> {
   if (valid(token)) return Promise.resolve(token.value)
   return new Promise((resolve, reject) => {
     waiters.push({ resolve, reject })
-    if (authStatus.value === 'active') authStatus.value = 'expired'
-    requestToken()
+    authError.value = null
+    renewalPrompt.value = true
   })
 }
 
 export function invalidateToken(used: string): void {
-  if (token?.value === used) {
-    remember(null)
-    if (authStatus.value === 'active') authStatus.value = 'expired'
-  }
+  if (token?.value === used) remember(null)
 }
 
 export function signOut(): void {
@@ -139,20 +136,8 @@ export function signOut(): void {
   remember(null)
   hadSession = false
   save(SESSION_KEY, null)
+  renewalPrompt.value = false
+  authError.value = null
   authStatus.value = 'signed-out'
   settle(new Error('Выход из аккаунта'))
-}
-
-let expiryTimer: ReturnType<typeof setTimeout> | undefined
-
-function watchExpiry() {
-  clearTimeout(expiryTimer)
-  if (!token) return
-  expiryTimer = setTimeout(markExpired, Math.max(0, token.expiresAt - MARGIN_MS - Date.now()) + 1000)
-}
-
-export function installExpiryWatch(): void {
-  watchExpiry()
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && markExpired())
-  window.addEventListener('focus', markExpired)
 }

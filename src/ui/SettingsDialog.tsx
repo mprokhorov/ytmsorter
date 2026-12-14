@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks'
-import { signOut } from '../auth/token'
+import { hasValidToken, signOut } from '../auth/token'
 import { DAILY_QUOTA } from '../config'
 import type { AlbumSort, Role, TrackSort } from '../domain/types'
 import { albumCache, clearAlbumCache } from '../state/albums'
@@ -137,7 +137,7 @@ function QuotaSettings() {
 
 export function SettingsDialog() {
   useEffect(() => {
-    loadMyPlaylists()
+    if (hasValidToken()) loadMyPlaylists()
   }, [])
   const close = () => (dialog.value = null)
   return (

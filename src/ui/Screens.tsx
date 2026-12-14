@@ -1,4 +1,4 @@
-import { authError, authStatus, requestToken } from '../auth/token'
+import { authError, authStatus, dismissRenewal, gisReady, renewalPrompt, requestToken } from '../auth/token'
 import { storageProblem } from '../state/storage'
 import { Icon, Logo } from './icons'
 import { Popup } from './Popup'
@@ -32,9 +32,18 @@ export function Unconfigured() {
 }
 
 export function SessionExpired() {
-  if (authStatus.value !== 'expired') return null
+  if (!renewalPrompt.value) return null
+  const ready = gisReady.value
   return (
-    <Popup top icon="lock" title="Сессия истекла" error={authError.value} action="Продлить сессию" onAction={() => requestToken(true)}>
+    <Popup
+      top
+      icon="lock"
+      title="Сессия истекла"
+      error={authError.value}
+      action={ready ? 'Продлить сессию' : 'Загрузка…'}
+      onAction={() => ready && requestToken(true)}
+      onClose={dismissRenewal}
+    >
       Google даёт доступ на час. Продлите сессию, чтобы продолжить. Все данные на месте
     </Popup>
   )

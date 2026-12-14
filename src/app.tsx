@@ -1,6 +1,6 @@
 import { effect } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
-import { authStatus, initAuth, installExpiryWatch } from './auth/token'
+import { authStatus, hasValidToken, initAuth } from './auth/token'
 import { busy, loadMyPlaylists, loadNeverLoaded, myPlaylists } from './state/playlists'
 import { tickQuota } from './state/quota'
 import { ArchiveForm } from './ui/ArchiveForm'
@@ -18,7 +18,7 @@ import { dialog, tab, toast } from './ui/ui'
 let started = false
 
 effect(() => {
-  if (authStatus.value !== 'active' || started) return
+  if (authStatus.value !== 'active' || started || !hasValidToken()) return
   started = true
   if (!myPlaylists.value) loadMyPlaylists()
   loadNeverLoaded()
@@ -52,7 +52,6 @@ function Toast() {
 export function App() {
   useEffect(() => {
     initAuth()
-    installExpiryWatch()
     const onUnload = (e: BeforeUnloadEvent) => {
       if (busy.value) e.preventDefault()
     }

@@ -1,6 +1,6 @@
 import { COST_WRITE } from '../config'
 import { dismissJob, forgetInterrupted, interrupted, job, stopJob, type JobState } from '../state/job'
-import { refreshAll, refreshRole } from '../state/playlists'
+import { refreshRole } from '../state/playlists'
 import { msUntilPacificMidnight } from '../state/quota'
 import { Dialog } from './Dialog'
 import { duration, num, sentences } from './format'
@@ -19,14 +19,12 @@ export async function resume(j: JobState): Promise<void> {
   forgetInterrupted()
   job.value = null
   if (j.kind === 'albums') {
-    await refreshRole('tracks')
-    dialog.value = { type: 'plan', role: 'tracks' }
+    if (await refreshRole('tracks')) dialog.value = { type: 'plan', role: 'tracks' }
   } else if (j.kind === 'sort') {
-    await refreshRole(j.roles[0]!)
-    dialog.value = { type: 'plan', role: j.roles[0]! }
+    if (await refreshRole(j.roles[0]!)) dialog.value = { type: 'plan', role: j.roles[0]! }
   } else {
-    await refreshAll()
-    dialog.value = { type: 'transfer' }
+    const results = await Promise.all([refreshRole('tracks'), refreshRole('music')])
+    if (results.every(Boolean)) dialog.value = { type: 'transfer' }
   }
 }
 

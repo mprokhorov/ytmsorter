@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals'
 import { listMyPlaylists, listPlaylistItems, type PlaylistResource } from '../api/youtube'
+import { AuthCancelledError } from '../auth/token'
 import { toItem } from '../domain/item'
 import type { Item, Role, Thumbnails } from '../domain/types'
 import { rememberAndArchive } from './library'
@@ -58,7 +59,7 @@ export const busy = signal(false)
 
 export const loading = computed(() => ROLES.some(r => playlists.value[r]?.loading))
 
-const inflight = new Map<Role, Promise<void>>()
+const inflight = new Map<Role, Promise<boolean>>()
 
 function patch(role: Role, fn: (s: PlaylistState) => PlaylistState) {
   const cur = playlists.value[role]
@@ -81,6 +82,7 @@ export async function loadMyPlaylists(): Promise<void> {
     myPlaylists.value = await listMyPlaylists()
     save(PLAYLISTS_KEY, myPlaylists.value.map(p => ({ id: p.id, snippet: { title: p.snippet.title }, contentDetails: p.contentDetails })))
   } catch (e) {
+    if (e instanceof AuthCancelledError) return
     myPlaylistsError.value = (e as Error).message
   }
 }
@@ -97,10 +99,10 @@ function syncSelection() {
   if (!same) playlists.value = next
 }
 
-export function refreshRole(role: Role): Promise<void> {
+export function refreshRole(role: Role): Promise<boolean> {
   syncSelection()
   const state = playlists.value[role]
-  if (!state) return Promise.resolve()
+  if (!state) return Promise.resolve(false)
   const existing = inflight.get(role)
   if (existing) return existing
   const id = state.id
@@ -112,8 +114,11 @@ export function refreshRole(role: Role): Promise<void> {
       const loadedAt = Date.now()
       remember(id, { items, loadedAt })
       patch(role, s => (s.id === id ? { ...s, items, loadedAt, loading: false, progress: null } : s))
+      return true
     } catch (e) {
-      patch(role, s => (s.id === id ? { ...s, loading: false, progress: null, error: (e as Error).message } : s))
+      const message = e instanceof AuthCancelledError ? null : (e as Error).message
+      patch(role, s => (s.id === id ? { ...s, loading: false, progress: null, error: message } : s))
+      return false
     } finally {
       inflight.delete(role)
     }
@@ -135,6 +140,6 @@ export async function loadNeverLoaded(): Promise<void> {
 }
 
 export async function refreshThenOpen(roles: readonly Role[], open: () => void): Promise<void> {
-  await Promise.all(roles.map(refreshRole))
-  if (roles.every(r => playlists.value[r] && !playlists.value[r]!.error)) open()
+  const results = await Promise.all(roles.map(refreshRole))
+  if (results.every(Boolean)) open()
 }

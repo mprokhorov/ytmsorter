@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals'
 import { ApiError } from '../api/client'
 import { deleteItem, insertItem, moveItem } from '../api/youtube'
+import { AuthCancelledError, hasValidToken } from '../auth/token'
 import { COST_ALBUM_LOOKUP, COST_WRITE } from '../config'
 import type { AlbumTarget } from '../domain/albums'
 import { moveTo, type Move } from '../domain/plan'
@@ -97,11 +98,15 @@ async function run(
     await body(step, advance)
     state = { ...state, phase: stopRequested ? 'stopped' : 'done', current: undefined }
   } catch (e) {
-    state = { ...state, phase: 'failed', current: undefined, ...describeError(e) }
+    if (e instanceof AuthCancelledError) {
+      state = { ...state, phase: 'stopped', current: undefined, error: 'Продление сессии отменено' }
+    } else {
+      state = { ...state, phase: 'failed', current: undefined, ...describeError(e) }
+    }
   }
   set(state)
   busy.value = false
-  if (refreshAfter) await Promise.all(roles.map(refreshRole))
+  if (refreshAfter && hasValidToken()) await Promise.all(roles.map(refreshRole))
 }
 
 function reorder(items: readonly Item[], model: readonly string[]): Item[] {
